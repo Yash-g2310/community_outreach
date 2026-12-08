@@ -6,6 +6,10 @@ import '../services/logger_service.dart';
 /// Base API host for local development. Replace this value when deploying.
 /// Falls back to hardcoded value if .env file is not available.
 String get kBaseUrl {
+  const definedUrl = String.fromEnvironment('BASE_URL');
+  if (definedUrl.isNotEmpty) {
+    return definedUrl;
+  }
   // Try to load from environment variable
   try {
     final envUrl = dotenv.env['BASE_URL'];

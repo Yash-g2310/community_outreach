@@ -55,7 +55,7 @@ class _ProfilePageState extends State<ProfilePage> {
       padding: const EdgeInsets.only(top: 80, bottom: 30),
       width: double.infinity,
       decoration: const BoxDecoration(
-        color: Colors.cyan,
+        color: Color(0xFF20252D),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(30),
           bottomRight: Radius.circular(30),
@@ -137,7 +137,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       child: Row(
         children: [
-          Icon(icon ?? Icons.info, color: Colors.cyan, size: 28),
+          Icon(icon ?? Icons.info, color: const Color(0xFF27A777), size: 28),
           const SizedBox(width: 15),
           Expanded(
             child: Column(
@@ -167,7 +167,25 @@ class _ProfilePageState extends State<ProfilePage> {
           if (snap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snap.hasError) return Center(child: Text('Error: ${snap.error}'));
+          if (snap.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Could not load your profile.'),
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => _profileFuture = _loadProfile()),
+                    child: const Text('Try again'),
+                  ),
+                  TextButton(
+                    onPressed: () => AppRouter.pop(context),
+                    child: const Text('Go back'),
+                  ),
+                ],
+              ),
+            );
+          }
           final profile = snap.data!;
           return SingleChildScrollView(
             child: Column(

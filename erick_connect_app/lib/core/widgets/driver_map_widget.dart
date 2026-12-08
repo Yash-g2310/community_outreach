@@ -45,7 +45,7 @@ class DriverMapWidget extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.blue,
+                        color: const Color(0xFF27A777),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: const Text(
@@ -57,7 +57,7 @@ class DriverMapWidget extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const Icon(Icons.local_taxi, color: Colors.blue, size: 35),
+                    const Icon(Icons.electric_rickshaw, color: Color(0xFF27A777), size: 35),
                   ],
                 ),
               ),

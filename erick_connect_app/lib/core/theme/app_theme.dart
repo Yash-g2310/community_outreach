@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 /// Provides consistent light and dark themes for the application
 class AppTheme {
   // Primary color scheme
-  static const Color primaryColor = Color(0xFF2196F3); // Blue
-  static const Color secondaryColor = Color(0xFF4CAF50); // Green
+  static const Color primaryColor = Color(0xFF20252D);
+  static const Color secondaryColor = Color(0xFF27A777);
   static const Color errorColor = Color(0xFFF44336); // Red
   static const Color warningColor = Color(0xFFFF9800); // Orange
 
   // Light theme colors
   static const Color lightBackground = Color(0xFFFFFFFF);
-  static const Color lightSurface = Color(0xFFF5F5F5);
+  static const Color lightSurface = Color(0xFFF1F3F5);
   static const Color lightOnPrimary = Color(0xFFFFFFFF);
   static const Color lightOnSecondary = Color(0xFFFFFFFF);
   static const Color lightOnBackground = Color(0xFF000000);
@@ -42,9 +42,9 @@ class AppTheme {
         onSurface: lightOnSurface,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: primaryColor,
-        foregroundColor: lightOnPrimary,
-        elevation: 2,
+        backgroundColor: lightBackground,
+        foregroundColor: primaryColor,
+        elevation: 0,
         centerTitle: true,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -52,7 +52,7 @@ class AppTheme {
           backgroundColor: primaryColor,
           foregroundColor: lightOnPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -60,11 +60,11 @@ class AppTheme {
           foregroundColor: primaryColor,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           side: const BorderSide(color: primaryColor, width: 1.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
         filled: true,
         fillColor: lightSurface,
         contentPadding: const EdgeInsets.symmetric(
@@ -73,8 +73,9 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        elevation: 0,
+        color: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }

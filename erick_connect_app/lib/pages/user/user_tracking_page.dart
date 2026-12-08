@@ -11,6 +11,7 @@ import '../../config/api_endpoints.dart';
 import '../../core/controllers/ride_location_publisher.dart';
 import '../../core/mixins/safe_state_mixin.dart';
 import '../../models/ride_id.dart';
+import '../../utils/ride_display.dart';
 import '../../router/app_router.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
@@ -181,7 +182,7 @@ class _UserTrackingPageState extends State<UserTrackingPage>
       builder: (dialogContext) => AlertDialog(
         title: Text(completed ? 'Ride Completed' : 'Ride Ended'),
         content: Text(
-          reason?.isNotEmpty == true ? reason! : _terminalMessage(_status),
+          rideCancellationReason(reason) ?? _terminalMessage(_status),
         ),
         actions: [
           TextButton(
@@ -314,12 +315,12 @@ class _UserTrackingPageState extends State<UserTrackingPage>
   Widget _statusPanel() => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(16),
-    color: Colors.blue.shade50,
+    color: const Color(0xFFF1F3F5),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Status: ${_status.replaceAll('_', ' ')}',
+          'Status: ${rideStatusLabel(_status)}',
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
@@ -373,7 +374,11 @@ class _UserTrackingPageState extends State<UserTrackingPage>
               point: _driverLocation!,
               width: 48,
               height: 48,
-              child: const Icon(Icons.local_taxi, color: Colors.blue, size: 36),
+              child: const Icon(
+                Icons.electric_rickshaw,
+                color: Color(0xFF27A777),
+                size: 36,
+              ),
             ),
         ],
       ),

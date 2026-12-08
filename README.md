@@ -102,7 +102,7 @@ flutter run
 
 The backend exposes interactive API documentation at [`http://localhost:8000/docs`](http://localhost:8000/docs) and ReDoc at [`http://localhost:8000/redoc`](http://localhost:8000/redoc).
 
-For an Android emulator, the client normally needs `BASE_URL=http://10.0.2.2:8000`; a physical device needs the development machine’s LAN address. Use an HTTPS base URL outside local development so the client derives `wss://` for live events.
+For an Android emulator, run `flutter run --dart-define=BASE_URL=http://10.0.2.2:8000`. A physical device needs the development machine’s LAN address and a backend listening on that interface, for example `uvicorn app.main:app --host 0.0.0.0 --port 8000`. Use an HTTPS base URL outside local development so the client derives `wss://` for live events.
 
 ## Engineering conventions
 

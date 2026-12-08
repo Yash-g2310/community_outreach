@@ -18,7 +18,6 @@ import '../../core/mixins/safe_state_mixin.dart';
 import '../../core/controllers/user_websocket_controller.dart';
 import '../../core/controllers/user_ride_controller.dart';
 import '../../core/widgets/user_map_widget.dart';
-import '../../core/widgets/nearby_drivers_info.dart';
 import '../../core/widgets/ride_request_form.dart';
 
 class UserMapScreen extends StatefulWidget {
@@ -32,6 +31,8 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
   LatLng? _currentPosition;
   bool _isLoading = false;
   bool _isLoadingDrivers = false;
+  bool _nearbyDriversError = false;
+  bool _locationError = false;
   final List<Map<String, dynamic>> _nearbyDrivers = [];
   Timer? _nearbyDriversRefreshTimer;
 
@@ -79,6 +80,7 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
 
       safeSetState(() {
         _currentPosition = location;
+        _locationError = false;
       });
 
       Logger.debug(
@@ -89,7 +91,7 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
       // Check if authenticated before connecting WebSocket
       final authState = await _authService.getAuthState();
       if (authState.isAuthenticated) {
-        await _connectPassengerSocket();
+        unawaited(_connectPassengerSocket());
         if (await _restoreActiveRide()) return;
         _refreshNearbyDrivers();
         _nearbyDriversRefreshTimer = Timer.periodic(
@@ -99,7 +101,22 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
       }
     } catch (e) {
       Logger.error('Error getting location', error: e, tag: 'UserPage');
+      safeSetState(() => _locationError = true);
     }
+  }
+
+  Future<void> _refreshLocation() async {
+    final location = await LocationService().getCurrentLocation();
+    if (!mounted) return;
+    if (location == null) {
+      _errorService.showError(
+        context,
+        'Unable to get your location. Check location permissions.',
+      );
+      return;
+    }
+    safeSetState(() => _currentPosition = location);
+    await _refreshNearbyDrivers();
   }
 
   /// Resume an in-progress request/ride after the app was fully restarted.
@@ -152,17 +169,23 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
   /// Nearby-driver positions come from FastAPI's Redis-backed REST endpoint.
   Future<void> _refreshNearbyDrivers() async {
     final position = _currentPosition;
-    if (position == null) return;
+    if (position == null || _isLoadingDrivers) return;
 
     safeSetState(() => _isLoadingDrivers = true);
-    final drivers = await _rideController.fetchNearbyDrivers(position);
-    if (!mounted) return;
-    safeSetState(() {
-      _nearbyDrivers
-        ..clear()
-        ..addAll(drivers);
-      _isLoadingDrivers = false;
-    });
+    try {
+      final drivers = await _rideController.fetchNearbyDrivers(position);
+      if (!mounted) return;
+      safeSetState(() {
+        _nearbyDrivers
+          ..clear()
+          ..addAll(drivers);
+        _nearbyDriversError = false;
+      });
+    } catch (_) {
+      safeSetState(() => _nearbyDriversError = true);
+    } finally {
+      safeSetState(() => _isLoadingDrivers = false);
+    }
   }
 
   // ============================================================
@@ -216,9 +239,7 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
               );
             }
           }
-          final String expiredMsg =
-              data['message'] ??
-              'No driver accepted the request. Try again later.';
+          const expiredMsg = 'No driver accepted the request. Try again later.';
           _showErrorDialog('Ride Expired', expiredMsg);
           break;
 
@@ -233,9 +254,7 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
               );
             }
           }
-          final String ndMsg =
-              data['message'] ??
-              'No drivers available nearby. Try again later.';
+          const ndMsg = 'No drivers available nearby. Try again later.';
           _showErrorDialog('No Drivers Nearby', ndMsg);
           break;
 
@@ -306,15 +325,14 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
         if (driverCandidates == 0) {
           _errorService.showError(
             context,
-            responseData['message']?.toString() ??
-                'No drivers are available nearby. Please try again later.',
+            'No drivers are available nearby. Please try again later.',
           );
           return;
         }
 
         _errorService.showSuccess(
           context,
-          'Ride request created! ID: ${responseData['id']}',
+          'Ride requested. Looking for a driver nearby.',
         );
 
         // Clear form
@@ -429,81 +447,211 @@ class _UserMapScreenState extends State<UserMapScreen> with SafeStateMixin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Passenger Page'),
-        leading: IconButton(
-          onPressed: () {
-            _showLogoutDialog(context);
-          },
-          icon: const Icon(Icons.logout, color: Colors.red),
-          tooltip: 'Logout',
-        ),
-        actions: [
-          // Profile menu: Profile | Previous Rides
-          PopupMenuButton<String>(
-            icon: const Icon(
-              Icons.account_circle,
-              size: 28,
-              color: Colors.blueGrey,
-            ),
-            onSelected: (value) {
-              if (value == 'profile') {
-                _handleProfileNavigation();
-              } else if (value == 'rides') {
-                _handleRidesNavigation();
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(value: 'profile', child: Text('Profile')),
-              const PopupMenuItem(
-                value: 'rides',
-                child: Text('Previous Rides'),
-              ),
-            ],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: _currentPosition == null
+                ? ColoredBox(
+                    color: const Color(0xFFF1F3F2),
+                    child: Center(
+                      child: _locationError
+                          ? TextButton.icon(
+                              onPressed: _loadCurrentLocation,
+                              icon: const Icon(Icons.location_off_outlined),
+                              label: const Text(
+                                'Location unavailable. Tap to retry',
+                              ),
+                            )
+                          : const CircularProgressIndicator(),
+                    ),
+                  )
+                : UserMapWidget(
+                    key: ValueKey(_currentPosition),
+                    currentPosition: _currentPosition!,
+                    nearbyDrivers: _nearbyDrivers,
+                  ),
           ),
-          const SizedBox(width: 8),
-        ],
-      ),
-
-      body: _currentPosition == null
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                // Map (top half)
-                UserMapWidget(
-                  currentPosition: _currentPosition!,
-                  nearbyDrivers: _nearbyDrivers,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 15,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x16000000),
+                            blurRadius: 16,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.electric_rickshaw,
+                            color: Color(0xFF27A777),
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'E-Rick Connect',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF20252D),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      elevation: 2,
+                      child: PopupMenuButton<String>(
+                        tooltip: 'Account menu',
+                        icon: const Icon(
+                          Icons.person_outline_rounded,
+                          color: Color(0xFF20252D),
+                        ),
+                        onSelected: (value) {
+                          if (value == 'profile') _handleProfileNavigation();
+                          if (value == 'rides') _handleRidesNavigation();
+                          if (value == 'logout') _showLogoutDialog(context);
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'profile',
+                            child: Text('Profile'),
+                          ),
+                          PopupMenuItem(
+                            value: 'rides',
+                            child: Text('Previous rides'),
+                          ),
+                          PopupMenuItem(
+                            value: 'logout',
+                            child: Text('Log out'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-
-                // Bottom part (inputs + button)
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      children: [
-                        // Nearby drivers info
-                        NearbyDriversInfo(
-                          nearbyDrivers: _nearbyDrivers,
-                          isLoading: _isLoadingDrivers,
-                        ),
-                        if (_nearbyDrivers.isNotEmpty)
-                          const SizedBox(height: 10),
-
-                        // Ride request form
-                        RideRequestForm(
-                          pickupController: _pickupController,
-                          dropController: _dropController,
-                          passengerController: _passengerController,
-                          onSubmit: _createRideRequest,
-                          isLoading: _isLoading,
-                          enabled: true,
-                        ),
-                      ],
+              ),
+            ),
+          ),
+          DraggableScrollableSheet(
+            initialChildSize: 0.62,
+            minChildSize: 0.35,
+            maxChildSize: 0.92,
+            builder: (context, scrollController) => Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x1A000000),
+                    blurRadius: 24,
+                    offset: Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: ListView(
+                controller: scrollController,
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  12,
+                  24,
+                  24 + MediaQuery.of(context).padding.bottom,
+                ),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD9DEE2),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Ready for a ride?',
+                    style: TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF20252D),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Tell us where you want to go.',
+                    style: TextStyle(fontSize: 14, color: Color(0xFF737C86)),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.electric_rickshaw,
+                        color: Color(0xFF27A777),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _nearbyDriversError
+                              ? 'Unable to load nearby drivers. Retrying...'
+                              : _nearbyDrivers.isEmpty
+                              ? 'No E-Rickshaws within 1.5 km'
+                              : '${_nearbyDrivers.length} E-Rickshaw${_nearbyDrivers.length == 1 ? '' : 's'} nearby',
+                          style: const TextStyle(
+                            color: Color(0xFF47535A),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      if (_isLoadingDrivers)
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      IconButton(
+                        tooltip: 'Refresh your location and nearby drivers',
+                        onPressed: _refreshLocation,
+                        icon: const Icon(Icons.my_location, size: 19),
+                        color: const Color(0xFF27A777),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  RideRequestForm(
+                    pickupController: _pickupController,
+                    dropController: _dropController,
+                    passengerController: _passengerController,
+                    onSubmit: _createRideRequest,
+                    isLoading: _isLoading,
+                    enabled: _currentPosition != null,
+                  ),
+                ],
+              ),
             ),
+          ),
+        ],
+      ),
     );
   }
 }

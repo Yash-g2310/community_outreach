@@ -27,7 +27,7 @@ class DriverPage extends StatefulWidget {
 }
 
 class _DriverPageState extends State<DriverPage> with SafeStateMixin {
-  bool isActive = true;
+  bool isActive = false;
   bool isLoading = false;
   String? errorMessage;
   Map<String, dynamic>? driverProfile;
@@ -219,7 +219,7 @@ class _DriverPageState extends State<DriverPage> with SafeStateMixin {
     final token = await _authService.getAccessToken();
     if (token == null || token.isEmpty) {
       safeSetState(() {
-        errorMessage = 'No authentication token found';
+        errorMessage = 'Please log in again to continue.';
       });
       return;
     }
@@ -248,7 +248,8 @@ class _DriverPageState extends State<DriverPage> with SafeStateMixin {
       }
     } catch (e) {
       safeSetState(() {
-        errorMessage = 'Error loading driver data: $e';
+        errorMessage =
+            'Could not load your driver information. Please try again.';
       });
     } finally {
       safeSetState(() {
@@ -337,7 +338,13 @@ class _DriverPageState extends State<DriverPage> with SafeStateMixin {
       double? longitude = location?.longitude;
 
       if (active && (latitude == null || longitude == null)) {
-        throw Exception('A current location is required before going online');
+        if (mounted) {
+          _errorService.showError(
+            context,
+            'Your location is needed before you can go online. Check your location settings and try again.',
+          );
+        }
+        return;
       }
       final response = await _apiService.post(
         active
@@ -501,7 +508,10 @@ class _DriverPageState extends State<DriverPage> with SafeStateMixin {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('E-Rickshaw Driver'),
+        title: const Text(
+          'E-Rick Connect',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         leading: IconButton(
           onPressed: () {
             // Show confirmation dialog
@@ -536,7 +546,7 @@ class _DriverPageState extends State<DriverPage> with SafeStateMixin {
               ),
             );
           },
-          icon: const Icon(Icons.logout, color: Colors.red),
+          icon: const Icon(Icons.logout),
           tooltip: 'Logout',
         ),
         actions: [
@@ -545,7 +555,7 @@ class _DriverPageState extends State<DriverPage> with SafeStateMixin {
             icon: const Icon(
               Icons.account_circle,
               size: 28,
-              color: Colors.blueGrey,
+              color: Color(0xFF20252D),
             ),
             onSelected: (value) {
               if (value == 'profile') {
@@ -574,33 +584,56 @@ class _DriverPageState extends State<DriverPage> with SafeStateMixin {
 
                 // Bottom part (status controls + notifications)
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      children: [
-                        // Driver Status Controls
-                        DriverStatusControls(
-                          isActive: isActive,
-                          isLoading: isLoading,
-                          onGoOnline: () => _updateDriverStatus(true),
-                          onGoOffline: () => _updateDriverStatus(false),
-                        ),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(28),
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Your driver dashboard',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF20252D),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          const Text(
+                            'Manage your availability and ride requests.',
+                            style: TextStyle(color: Color(0xFF737C86)),
+                          ),
+                          const SizedBox(height: 20),
+                          // Driver Status Controls
+                          DriverStatusControls(
+                            isActive: isActive,
+                            isLoading: isLoading,
+                            onGoOnline: () => _updateDriverStatus(true),
+                            onGoOffline: () => _updateDriverStatus(false),
+                          ),
 
-                        const SizedBox(height: 16),
+                          const SizedBox(height: 16),
 
-                        // Ride Requests Section
-                        RideNotificationList(
-                          notifications: notifications,
-                          isActive: isActive,
-                          isLoading: isLoading,
-                          errorMessage: errorMessage,
-                          onRetry: _loadDriverData,
-                          onRefresh: _loadPendingRideRequests,
-                          onNotificationTap: _showBottomSheet,
-                        ),
+                          // Ride Requests Section
+                          RideNotificationList(
+                            notifications: notifications,
+                            isActive: isActive,
+                            isLoading: isLoading,
+                            errorMessage: errorMessage,
+                            onRetry: _loadDriverData,
+                            onRefresh: _loadPendingRideRequests,
+                            onNotificationTap: _showBottomSheet,
+                          ),
 
-                        const SizedBox(height: 16), // Extra padding at bottom
-                      ],
+                          const SizedBox(height: 16), // Extra padding at bottom
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -14,10 +14,11 @@ from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.websocket import connections, get_authenticated_claims
+from app.api.v1.websocket import connections
+from app.core.authentication import get_authenticated_claims
 from app.core.config import get_settings
 from app.core.geo import geography_point
-from app.core.redis import DRIVER_GEO_INDEX_KEY, driver_state_key, get_redis
+from app.core.redis import driver_state_key, find_nearby_drivers, get_redis
 from app.db.models.identity import User
 from app.db.models.ride import Ride, RideRequestRecipient, RideStatusHistory
 from app.db.session import get_db_session
@@ -85,19 +86,8 @@ async def nearby_drivers(
 
     try:
         redis: Redis = get_redis()
-        matches = await redis.execute_command(
-            "GEOSEARCH",
-            DRIVER_GEO_INDEX_KEY,
-            "FROMLONLAT",
-            longitude,
-            latitude,
-            "BYRADIUS",
-            radius_meters,
-            "m",
-            "ASC",
-            "COUNT",
-            limit,
-            "WITHCOORD",
+        matches = await find_nearby_drivers(
+            redis, longitude, latitude, radius_meters, limit,
         )
         driver_ids = [str(match[0]) for match in matches]
         states = await redis.mget([driver_state_key(driver_id) for driver_id in driver_ids]) if driver_ids else []
@@ -175,20 +165,9 @@ async def create_ride_request(
 
     try:
         redis: Redis = get_redis()
-        matches = await redis.execute_command(
-            "GEOSEARCH",
-            DRIVER_GEO_INDEX_KEY,
-            "FROMLONLAT",
-            payload.pickup_longitude,
-            payload.pickup_latitude,
-            "BYRADIUS",
-            search_radius_meters,
-            "m",
-            "ASC",
-            "COUNT",
-            50,
-            "WITHDIST",
-            "WITHCOORD",
+        matches = await find_nearby_drivers(
+            redis, payload.pickup_longitude, payload.pickup_latitude,
+            search_radius_meters, 50, with_distance=True,
         )
         driver_ids = [str(match[0]) for match in matches]
         states = await redis.mget([driver_state_key(driver_id) for driver_id in driver_ids]) if driver_ids else []
@@ -201,7 +180,7 @@ async def create_ride_request(
         try:
             state = json.loads(raw_state) if raw_state else {}
             driver_id = UUID(str(match[0]))
-            distance_meters = round(float(match[1]) * 1_000)
+            distance_meters = round(float(match[1]))
         except (IndexError, TypeError, ValueError, json.JSONDecodeError):
             continue
         if state.get("status") == "available":

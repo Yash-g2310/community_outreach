@@ -30,16 +30,6 @@ class ErrorService {
       return 'Request timed out. Please try again.';
     }
 
-    // Handle specific exception messages
-    if (error is Exception) {
-      final message = error.toString();
-      // Remove "Exception: " prefix if present
-      if (message.startsWith('Exception: ')) {
-        return message.substring(11);
-      }
-      return message;
-    }
-
     // Generic error message
     return 'An unexpected error occurred. Please try again.';
   }
@@ -48,25 +38,6 @@ class ErrorService {
   String _getHttpErrorMessage(http.Response response) {
     switch (response.statusCode) {
       case 400:
-        try {
-          final body = response.body;
-          // Try to extract error message from JSON response
-          if (body.isNotEmpty) {
-            // Simple extraction - could be improved with proper JSON parsing
-            if (body.contains('"error"')) {
-              // Extract error message from JSON
-              final errorMatch = RegExp(
-                r'"error"\s*:\s*"([^"]+)"',
-              ).firstMatch(body);
-              if (errorMatch != null) {
-                return errorMatch.group(1) ??
-                    'Invalid request. Please check your input.';
-              }
-            }
-          }
-        } catch (e) {
-          Logger.debug('Error parsing error response: $e');
-        }
         return 'Invalid request. Please check your input.';
 
       case 401:
@@ -77,6 +48,12 @@ class ErrorService {
 
       case 404:
         return 'Resource not found.';
+
+      case 409:
+        return 'This action could not be completed because the information has changed. Please try again.';
+
+      case 422:
+        return 'Please check your information and try again.';
 
       case 500:
       case 502:

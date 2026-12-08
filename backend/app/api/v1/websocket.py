@@ -6,19 +6,18 @@ from datetime import timezone, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, status
 from geoalchemy2 import Geometry
 from pydantic import BaseModel, Field, model_validator
 from redis.exceptions import RedisError
 from sqlalchemy import cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.authentication import bearer_token, validated_claims
 from app.core.config import get_settings
 from app.core.geo import geography_point
 from app.core.redis import DRIVER_GEO_INDEX_KEY, get_redis
-from app.core.security import decode_access_token
 from app.db.models.driver import DriverProfile
-from app.db.models.identity import AuthSession, User
 from app.db.models.ride import Ride, RideParticipantLocation
 from app.db.session import get_session_factory
 from app.services.ride_state import ACTIVE_RIDE_STATUSES
@@ -101,28 +100,43 @@ class ConnectionManager:
 connections = ConnectionManager()
 
 
-def _bearer_token(value: str | None) -> str | None:
-    if value and value.lower().startswith("bearer "):
-        return value[7:].strip()
-    return None
+async def _store_ride_location(
+    session: AsyncSession,
+    *,
+    ride_id: UUID,
+    participant_role: Literal["rider", "driver"],
+    latitude: float,
+    longitude: float,
+    captured_at: datetime,
+    received_at: datetime,
+) -> int:
+    """Upsert the latest shareable location; a route never stores a GPS trail."""
 
-
-async def _validated_claims(token: str, session: AsyncSession) -> dict[str, object]:
-    claims = decode_access_token(token)
-    auth_session = await session.get(AuthSession, UUID(str(claims["sid"])))
-    user = await session.get(User, UUID(str(claims["sub"])))
-    if auth_session is None or auth_session.revoked_at is not None or auth_session.expires_at <= datetime.now(timezone.utc) or user is None or user.status != "active":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is no longer active")
-    return claims
-
-
-async def get_authenticated_claims(request: Request, session: AsyncSession) -> dict[str, object]:
-    """Dependency-style helper shared by HTTP routes needing an authenticated session."""
-
-    token = _bearer_token(request.headers.get("Authorization"))
-    if not token:
-        raise HTTPException(status_code=401, detail="Bearer access token is required")
-    return await _validated_claims(token, session)
+    location = await session.scalar(
+        select(RideParticipantLocation)
+        .where(
+            RideParticipantLocation.ride_id == ride_id,
+            RideParticipantLocation.participant_role == participant_role,
+        )
+        .with_for_update()
+    )
+    if location is None:
+        session.add(
+            RideParticipantLocation(
+                ride_id=ride_id,
+                participant_role=participant_role,
+                location=geography_point(latitude=latitude, longitude=longitude),
+                captured_at=captured_at,
+                received_at=received_at,
+                sequence=1,
+            )
+        )
+        return 1
+    location.location = geography_point(latitude=latitude, longitude=longitude)
+    location.captured_at = captured_at
+    location.received_at = received_at
+    location.sequence += 1
+    return location.sequence
 
 
 async def _process_driver_location_update(
@@ -196,45 +210,6 @@ async def _process_driver_location_update(
     return profile.availability_status, accepted_ride.id, accepted_ride.rider_id, location_sequence
 
 
-async def _store_ride_location(
-    session: AsyncSession,
-    *,
-    ride_id: UUID,
-    participant_role: Literal["rider", "driver"],
-    latitude: float,
-    longitude: float,
-    captured_at: datetime,
-    received_at: datetime,
-) -> int:
-    """Upsert the latest shareable location; a route never stores a GPS trail."""
-
-    location = await session.scalar(
-        select(RideParticipantLocation)
-        .where(
-            RideParticipantLocation.ride_id == ride_id,
-            RideParticipantLocation.participant_role == participant_role,
-        )
-        .with_for_update()
-    )
-    if location is None:
-        session.add(
-            RideParticipantLocation(
-                ride_id=ride_id,
-                participant_role=participant_role,
-                location=geography_point(latitude=latitude, longitude=longitude),
-                captured_at=captured_at,
-                received_at=received_at,
-                sequence=1,
-            )
-        )
-        return 1
-    location.location = geography_point(latitude=latitude, longitude=longitude)
-    location.captured_at = captured_at
-    location.received_at = received_at
-    location.sequence += 1
-    return location.sequence
-
-
 async def _process_rider_location_update(
     *, rider_id: UUID, update: RiderLocationUpdate
 ) -> tuple[UUID, UUID, int]:
@@ -281,13 +256,13 @@ async def live_events(websocket: WebSocket) -> None:
     for Flutter WebSocket compatibility; it should only ever be sent over wss://.
     """
 
-    token = _bearer_token(websocket.headers.get("Authorization")) or websocket.query_params.get("token")
+    token = bearer_token(websocket.headers.get("Authorization")) or websocket.query_params.get("token")
     if not token:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Access token is required")
         return
     try:
         async with get_session_factory()() as session:
-            claims = await _validated_claims(token, session)
+            claims = await validated_claims(token, session)
     except HTTPException:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid or expired access token")
         return
@@ -363,7 +338,7 @@ async def live_events(websocket: WebSocket) -> None:
             try:
                 # Recheck signature expiry and session revocation for each live location write.
                 async with get_session_factory()() as session:
-                    claims = await _validated_claims(token, session)
+                    claims = await validated_claims(token, session)
                 if message_type == "driver_location_update":
                     if "driver" not in claims["roles"]:
                         raise ValueError("Driver access is required")

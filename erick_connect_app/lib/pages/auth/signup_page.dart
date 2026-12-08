@@ -154,37 +154,17 @@ class _SignupPageState extends State<SignupPage> {
           context,
           userRole == 'driver' ? AppRouter.driverHome : AppRouter.userHome,
         );
-      } else if (response.statusCode == 400 || response.statusCode == 422) {
-        // Handle validation errors
-        final responseData = jsonDecode(response.body);
-
-        Logger.warning('=== VALIDATION ERRORS ===', tag: 'Signup');
-        Logger.debug('Errors: $responseData', tag: 'Signup');
-
-        // Extract and show specific error messages
-        String errorMessage = 'Signup failed:\n';
-
-        if (responseData is Map<String, dynamic>) {
-          final detail = responseData['detail'];
-          if (detail is List) {
-            for (final error in detail) {
-              errorMessage += 'Invalid input: ${error is Map ? error['msg'] ?? 'Unknown error' : error}\n';
-            }
-          } else {
-            responseData.forEach((field, errors) {
-            if (errors is List) {
-              errorMessage +=
-                  '• ${field.replaceAll('_', ' ')}: ${errors.join(', ')}\n';
-            } else {
-              errorMessage += '• ${field.replaceAll('_', ' ')}: $errors\n';
-            }
-            });
-          }
-        } else {
-          errorMessage += responseData.toString();
-        }
-
-        throw Exception(errorMessage.trim());
+      } else if (response.statusCode == 400 ||
+          response.statusCode == 422 ||
+          response.statusCode == 409) {
+        if (!mounted) return;
+        _errorService.showError(
+          context,
+          response.statusCode == 409
+              ? 'An account with this phone number or email already exists.'
+              : 'Please check your information and try again.',
+        );
+        return;
       } else {
         // Use ErrorService to handle HTTP response errors
         _errorService.handleError(context, null, response: response);
@@ -339,7 +319,7 @@ class _SignupPageState extends State<SignupPage> {
                       child: ElevatedButton(
                         onPressed: _isLoading ? null : _handleSignup,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF7A00),
+                          backgroundColor: const Color(0xFF20252D),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(30),
                           ),
@@ -364,7 +344,7 @@ class _SignupPageState extends State<SignupPage> {
                         child: const Text(
                           "Already have an account? Log in",
                           style: TextStyle(
-                            color: Color(0xFFFF7A00),
+                            color: Color(0xFF27A777),
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
                           ),

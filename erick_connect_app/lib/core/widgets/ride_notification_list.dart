@@ -26,9 +26,8 @@ class RideNotificationList extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.blue[50],
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue[200]!),
+        color: const Color(0xFFF1F3F5),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,7 +37,7 @@ class RideNotificationList extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.blue[700],
+              color: Colors.transparent,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(12),
                 topRight: Radius.circular(12),
@@ -47,11 +46,11 @@ class RideNotificationList extends StatelessWidget {
             child: const Text(
               'Ride Requests',
               style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+                color: Color(0xFF20252D),
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
               ),
-              textAlign: TextAlign.center,
+              textAlign: TextAlign.start,
             ),
           ),
 
@@ -209,7 +208,7 @@ class RideNotificationList extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
               leading: const CircleAvatar(
-                backgroundColor: Colors.blue,
+                backgroundColor: Color(0xFF27A777),
                 child: Icon(Icons.local_taxi, color: Colors.white),
               ),
               title: const Text(

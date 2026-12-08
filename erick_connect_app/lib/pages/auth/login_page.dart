@@ -136,19 +136,16 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       } else {
         // Handle login failure
-        final responseData = jsonDecode(response.body);
-        final errorMessage = responseData is Map
-            ? responseData['detail']?.toString() ??
-                responseData['error']?.toString() ??
-                'Login failed'
-            : 'Login failed';
-
-        Logger.warning(
-          '($requestId) Login Failed :: $errorMessage',
-          tag: 'Login',
-        );
-
-        throw Exception(errorMessage);
+        if (!mounted) return;
+        if (response.statusCode == 401) {
+          _errorService.showError(
+            context,
+            'Incorrect phone number, email or password.',
+          );
+        } else {
+          _errorService.handleError(context, null, response: response);
+        }
+        return;
       }
     } catch (error, stackTrace) {
       Logger.error(
@@ -346,7 +343,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: ElevatedButton(
                         onPressed: _isLoading ? null : _handleLogin,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF7A00),
+                          backgroundColor: const Color(0xFF20252D),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(30),
                           ),

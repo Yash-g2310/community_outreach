@@ -26,7 +26,7 @@ class UserRideController {
           'Failed to load nearby drivers: ${response.statusCode}',
           tag: 'UserRideController',
         );
-        return const [];
+        throw StateError('Nearby drivers could not be loaded (${response.statusCode})');
       }
 
       final decoded = json.decode(response.body) as Map<String, dynamic>;
@@ -41,7 +41,7 @@ class UserRideController {
         error: error,
         tag: 'UserRideController',
       );
-      return const [];
+      rethrow;
     }
   }
 

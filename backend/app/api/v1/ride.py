@@ -14,7 +14,8 @@ from redis.exceptions import RedisError
 from sqlalchemy import cast, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.websocket import connections, get_authenticated_claims
+from app.api.v1.websocket import connections
+from app.core.authentication import get_authenticated_claims
 from app.core.redis import DRIVER_GEO_INDEX_KEY, driver_state_key, get_redis
 from app.db.models.driver import DriverProfile
 from app.db.models.ride import Ride, RideParticipantLocation, RideRequestRecipient, RideStatusHistory

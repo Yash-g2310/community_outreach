@@ -5,6 +5,7 @@ import '../../services/logger_service.dart';
 import '../../services/error_service.dart';
 import '../../services/api_service.dart';
 import '../../router/app_router.dart';
+import '../../utils/ride_display.dart';
 
 class PreviousRidesPage extends StatefulWidget {
   final bool isDriver; // Required (Must be provided by caller)
@@ -18,6 +19,7 @@ class PreviousRidesPage extends StatefulWidget {
 class _PreviousRidesPageState extends State<PreviousRidesPage> {
   List<Map<String, dynamic>> previousRides = [];
   bool isLoading = true;
+  bool loadFailed = false;
   final ErrorService _errorService = ErrorService();
   final ApiService _apiService = ApiService();
 
@@ -29,9 +31,14 @@ class _PreviousRidesPageState extends State<PreviousRidesPage> {
 
   Future<void> _fetchPreviousRides() async {
     final endpoint = RideEndpoints.listHistory;
+    setState(() {
+      isLoading = true;
+      loadFailed = false;
+    });
 
     try {
       final res = await _apiService.get(endpoint);
+      if (!mounted) return;
 
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
@@ -45,19 +52,29 @@ class _PreviousRidesPageState extends State<PreviousRidesPage> {
           'PreviousRides: $endpoint -> $lastError',
           tag: 'PreviousRides',
         );
-        setState(() => isLoading = false);
+        setState(() {
+          isLoading = false;
+          loadFailed = true;
+        });
         if (mounted) {
           _errorService.showError(
             context,
-            'Failed to load previous rides: $lastError',
+            'Could not load your ride history. Please try again.',
           );
         }
       }
     } catch (e) {
       Logger.error('PreviousRides: exception: $e', tag: 'PreviousRides');
-      setState(() => isLoading = false);
+      if (!mounted) return;
+      setState(() {
+        isLoading = false;
+        loadFailed = true;
+      });
       if (mounted) {
-        _errorService.showError(context, 'Failed to load previous rides: $e');
+        _errorService.showError(
+          context,
+          'Could not load your ride history. Please try again.',
+        );
       }
     }
   }
@@ -66,10 +83,8 @@ class _PreviousRidesPageState extends State<PreviousRidesPage> {
     showDialog(
       context: context,
       builder: (context) {
-        String? formatTime(dynamic t) =>
-            (t == null || t == "") ? '-' : t.toString();
-
         bool isCancelled = ride['cancelled_at'] != null;
+        final reason = rideCancellationReason(ride['cancellation_reason']);
 
         return AlertDialog(
           shape: RoundedRectangleBorder(
@@ -85,13 +100,37 @@ class _PreviousRidesPageState extends State<PreviousRidesPage> {
               children: [
                 _infoRow('Pickup Address', ride['pickup_address']),
                 _infoRow('Dropoff Address', ride['dropoff_address']),
-                _infoRow('Requested At', formatTime(ride['requested_at'])),
-                _infoRow('Accepted At', formatTime(ride['accepted_at'])),
-                _infoRow('Started At', formatTime(ride['started_at'])),
-                _infoRow('Completed At', formatTime(ride['completed_at'])),
-                _infoRow('Cancelled At', formatTime(ride['cancelled_at'])),
-                if (isCancelled && ride['cancellation_reason'] != "")
-                  _infoRow('Cancellation Reason', ride['cancellation_reason']),
+                _infoRow('Status', rideStatusLabel(ride['status'])),
+                _infoRow(
+                  'Requested',
+                  formatRideDateTime(context, ride['requested_at']),
+                ),
+                if (ride['accepted_at'] != null)
+                  _infoRow(
+                    'Accepted',
+                    formatRideDateTime(context, ride['accepted_at']),
+                  ),
+                if (ride['arrived_at'] != null)
+                  _infoRow(
+                    'Arrived',
+                    formatRideDateTime(context, ride['arrived_at']),
+                  ),
+                if (ride['started_at'] != null)
+                  _infoRow(
+                    'Started',
+                    formatRideDateTime(context, ride['started_at']),
+                  ),
+                if (ride['completed_at'] != null)
+                  _infoRow(
+                    'Completed',
+                    formatRideDateTime(context, ride['completed_at']),
+                  ),
+                if (isCancelled)
+                  _infoRow(
+                    'Cancelled',
+                    formatRideDateTime(context, ride['cancelled_at']),
+                  ),
+                if (isCancelled && reason != null) _infoRow('Reason', reason),
                 _infoRow('Passengers', ride['passenger_count']),
               ],
             ),
@@ -99,7 +138,7 @@ class _PreviousRidesPageState extends State<PreviousRidesPage> {
           actions: [
             TextButton(
               onPressed: () => AppRouter.pop(context),
-              child: const Text('Close', style: TextStyle(color: Colors.blue)),
+              child: const Text('Close'),
             ),
           ],
         );
@@ -120,13 +159,7 @@ class _PreviousRidesPageState extends State<PreviousRidesPage> {
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
-          Expanded(
-            flex: 5,
-            child: Text(
-              value?.toString() ?? '-',
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          Expanded(flex: 5, child: Text(value?.toString() ?? '-')),
         ],
       ),
     );
@@ -141,6 +174,19 @@ class _PreviousRidesPageState extends State<PreviousRidesPage> {
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
+          : loadFailed
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Could not load your ride history.'),
+                  TextButton(
+                    onPressed: _fetchPreviousRides,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
+            )
           : previousRides.isEmpty
           ? const Center(child: Text('No previous rides found'))
           : ListView.builder(
@@ -165,8 +211,7 @@ class _PreviousRidesPageState extends State<PreviousRidesPage> {
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       subtitle: Text(
-                        'Status: ${ride['status'] ?? '-'}\nRequested: ${ride['requested_at'] ?? ''}',
-                        maxLines: 2,
+                        '${rideStatusLabel(ride['status'])}\n${formatRideDateTime(context, ride['requested_at'])}',
                       ),
                       trailing: const Icon(
                         Icons.arrow_forward_ios_rounded,

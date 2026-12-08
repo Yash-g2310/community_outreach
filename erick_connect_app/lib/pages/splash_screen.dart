@@ -29,7 +29,7 @@ class StepRewardPage extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFFF7A00), // orange background
+                  color: Color(0xFF27A777),
                   borderRadius: BorderRadius.only(
                     bottomLeft: Radius.circular(50),
                     bottomRight: Radius.circular(50),
@@ -86,7 +86,7 @@ class StepRewardPage extends StatelessWidget {
                           AppRouter.pushNamed(context, AppRouter.login);
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF7A00),
+                          backgroundColor: const Color(0xFF20252D),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(30),
                           ),
@@ -113,7 +113,7 @@ class StepRewardPage extends StatelessWidget {
                         },
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(
-                            color: Color(0xFFFF7A00),
+                            color: Color(0xFF27A777),
                             width: 2,
                           ),
                           shape: RoundedRectangleBorder(
@@ -125,7 +125,7 @@ class StepRewardPage extends StatelessWidget {
                           "Sign Up",
                           style: TextStyle(
                             fontSize: 16,
-                            color: Color(0xFFFF7A00),
+                            color: Color(0xFF27A777),
                             fontWeight: FontWeight.bold,
                           ),
                         ),

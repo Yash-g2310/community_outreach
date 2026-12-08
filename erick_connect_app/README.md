@@ -172,16 +172,23 @@ The manager provides:
 
 ## Client configuration
 
-The client reads `BASE_URL` from `.env` on mobile/desktop. The `.env` file is deliberately not included as an asset and must not be committed. Flutter web skips `.env` loading and falls back to the value in `lib/config/constants.dart`, currently `http://localhost:8000`; set the deployed/web base URL in the client configuration before shipping.
+Set `BASE_URL` at build time using `--dart-define`. This is the FastAPI server URL, not the Supabase database URL. If omitted, the app falls back to `http://localhost:8000`. The `.env` file is not bundled, so placing one in the project directory alone does not configure a built app.
 
 Examples:
 
 ```text
-# erick_connect_app/.env for a local Android emulator
-BASE_URL=http://10.0.2.2:8000
+# Run from erick_connect_app on an Android emulator
+flutter run --dart-define=BASE_URL=http://10.0.2.2:8000
+
+# Run in Chrome on the same computer as the backend
+flutter run -d chrome --web-hostname localhost --web-port 8080 --dart-define=BASE_URL=http://localhost:8000
+
+# A second Chrome session, for testing a second account
+flutter run -d chrome --web-hostname localhost --web-port 8081 --dart-define=BASE_URL=http://localhost:8000
 ```
 
 Use the backend host’s LAN address for a physical device. With an HTTPS base URL, `ws_utils.dart` automatically uses `wss://` for the live channel.
+The fixed Chrome ports match the backend's default allowed CORS origins `http://localhost:8080` and `http://localhost:8081`. If the browser app uses another origin, configure that exact origin in the backend's `CORS_ORIGINS` setting. Run the two Chrome commands in separate terminals to test rider and driver accounts concurrently; restart the backend after changing its CORS configuration.
 
 ## Run and build
 

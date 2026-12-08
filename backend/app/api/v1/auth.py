@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.authentication import get_authenticated_claims
 from app.core.config import get_settings
 from app.core.security import (
     create_access_token,
@@ -212,8 +213,6 @@ async def refresh(payload: RefreshRequest, session: AsyncSession = Depends(get_d
 async def current_user(request: Request, session: AsyncSession = Depends(get_db_session)) -> dict[str, object]:
     """Return the account associated with the current access token."""
 
-    from app.api.v1.websocket import get_authenticated_claims
-
     claims = await get_authenticated_claims(request, session)
     user = await session.get(User, UUID(str(claims["sub"])))
     return {"user": _user_response(user, list(claims["roles"]))}  # type: ignore[arg-type]
@@ -226,8 +225,6 @@ async def account_profile(request: Request, session: AsyncSession = Depends(get_
     This is intentionally read-only.  Profile-image upload/storage is not part of
     the current single-server ride-matching MVP.
     """
-
-    from app.api.v1.websocket import get_authenticated_claims
 
     claims = await get_authenticated_claims(request, session)
     user_id = UUID(str(claims["sub"]))
@@ -248,8 +245,6 @@ async def account_profile(request: Request, session: AsyncSession = Depends(get_
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(request: Request, session: AsyncSession = Depends(get_db_session)) -> None:
     """Revoke the current refresh session; its access token remains valid only briefly."""
-
-    from app.api.v1.websocket import get_authenticated_claims
 
     claims = await get_authenticated_claims(request, session)
     auth_session = await session.get(AuthSession, UUID(claims["sid"]))

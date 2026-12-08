@@ -21,11 +21,8 @@ class DriverStatusControls extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isActive ? Colors.green[50] : Colors.red[50],
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isActive ? Colors.green[200]! : Colors.red[200]!,
-        ),
+        color: const Color(0xFFF1F3F5),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         children: [
@@ -34,7 +31,7 @@ class DriverStatusControls extends StatelessWidget {
             children: [
               Icon(
                 Icons.circle,
-                color: isActive ? Colors.green : Colors.red,
+                color: isActive ? const Color(0xFF27A777) : Colors.grey,
                 size: 16,
               ),
               const SizedBox(width: 8),
@@ -42,7 +39,7 @@ class DriverStatusControls extends StatelessWidget {
                 isActive ? 'Online - Available for rides' : 'Offline',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: isActive ? Colors.green[800] : Colors.red[800],
+                  color: const Color(0xFF20252D),
                   fontSize: 16,
                 ),
               ),
@@ -57,13 +54,12 @@ class DriverStatusControls extends StatelessWidget {
                   onPressed: isLoading ? null : onGoOnline,
                   icon: Icon(
                     Icons.circle,
-                    color: isLoading ? Colors.grey : Colors.green,
+                    color: isActive ? const Color(0xFF27A777) : null,
                     size: 18,
                   ),
                   label: Text(isLoading ? 'Updating...' : 'Go Online'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isActive ? Colors.green[100] : null,
-                    foregroundColor: isActive ? Colors.green[800] : null,
+                    elevation: 0,
                   ),
                 ),
               ),
@@ -73,13 +69,12 @@ class DriverStatusControls extends StatelessWidget {
                   onPressed: isLoading ? null : onGoOffline,
                   icon: Icon(
                     Icons.circle,
-                    color: isLoading ? Colors.grey : Colors.red,
+                    color: !isActive ? Colors.grey : null,
                     size: 18,
                   ),
                   label: Text(isLoading ? 'Updating...' : 'Go Offline'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: !isActive ? Colors.red[100] : null,
-                    foregroundColor: !isActive ? Colors.red[800] : null,
+                    elevation: 0,
                   ),
                 ),
               ),

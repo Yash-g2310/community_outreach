@@ -8,19 +8,21 @@ import 'package:latlong2/latlong.dart';
 class UserMapWidget extends StatelessWidget {
   final LatLng currentPosition;
   final List<Map<String, dynamic>> nearbyDrivers;
-  final double height;
+  final double? height;
 
   const UserMapWidget({
     super.key,
     required this.currentPosition,
     required this.nearbyDrivers,
-    this.height = 0.5, // Default to 50% of screen height
+    this.height,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: MediaQuery.of(context).size.height * height,
+      height: height == null
+          ? double.infinity
+          : MediaQuery.of(context).size.height * height!,
       child: FlutterMap(
         options: MapOptions(initialCenter: currentPosition, initialZoom: 16),
         children: [
